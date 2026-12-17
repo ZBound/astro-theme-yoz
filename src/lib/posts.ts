@@ -18,25 +18,16 @@ export interface PostSummary {
 /** 兼容别名 */
 export type SafePostSummary = PostSummary;
 
-/*
- * front-matter 中不带时区的时间（如 `date: 2025-01-01 23:30:00`，也是 `npm run new` 生成的格式）
- * 会被 YAML 解析为 UTC。这里统一按 UTC 读取年月日，页面显示的就是文件里写的日期，
- * 不再随构建机器时区（本地 UTC+8 / CI 的 UTC）变化。
- */
-export function getPostYear(date: Date): number {
-  return date.getUTCFullYear();
-}
-
 export function formatDate(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(date.getUTCDate()).padStart(2, '0');
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
 export function formatMonthDay(date: Date): string {
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(date.getUTCDate()).padStart(2, '0');
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
   return `${m}-${d}`;
 }
 
@@ -98,45 +89,23 @@ export function estimateReadingMinutes(wordCount: number): number {
   return Math.max(1, Math.ceil(wordCount / 350));
 }
 
-function sortByDateDesc(a: { data: { date: Date } }, b: { data: { date: Date } }): number {
-  return b.data.date.getTime() - a.data.date.getTime();
-}
-
 function sortPosts(a: PostEntry, b: PostEntry): number {
   if (a.data.top && !b.data.top) return -1;
   if (!a.data.top && b.data.top) return 1;
-  return sortByDateDesc(a, b);
+  return b.data.date.getTime() - a.data.date.getTime();
 }
 
-/** 首页 / 标签页列表顺序：置顶优先，其余按日期倒序 */
 export async function getAllRawPosts(): Promise<PostEntry[]> {
   const all = await getCollection('posts', ({ data }) => !data.draft);
   return all.sort(sortPosts);
-}
-
-/** 纯时间线顺序（忽略置顶）：用于归档页与「较新 / 较早一篇」导航 */
-export async function getPostsByDate(): Promise<PostEntry[]> {
-  const all = await getCollection('posts', ({ data }) => !data.draft);
-  return all.sort(sortByDateDesc);
 }
 
 export async function getPublicRawPosts(): Promise<PostEntry[]> {
   return getAllRawPosts();
 }
 
-// 每个页面的侧栏都会统计全站字数，按条目缓存避免「页面数 × 文章数」次重复正则计算
-const wordCountCache = new WeakMap<PostEntry, number>();
-function cachedWordCount(post: PostEntry): number {
-  let n = wordCountCache.get(post);
-  if (n === undefined) {
-    n = countWords(post.body);
-    wordCountCache.set(post, n);
-  }
-  return n;
-}
-
 export function toSafeSummary(post: PostEntry): PostSummary {
-  const words = cachedWordCount(post);
+  const words = countWords(post.body);
   return {
     id: post.id,
     abbrlink: post.data.abbrlink,
@@ -166,7 +135,7 @@ export async function getBlogStats(): Promise<{
   let totalWords = 0;
   for (const p of posts) {
     for (const t of p.data.tags) tagSet.add(t);
-    totalWords += cachedWordCount(p);
+    totalWords += countWords(p.body);
   }
   const totalWordsDisplay =
     totalWords >= 10000

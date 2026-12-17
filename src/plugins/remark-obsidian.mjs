@@ -1,8 +1,7 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import { visit } from 'unist-util-visit';
 import yaml from 'js-yaml';
-import { listPostFiles } from '../lib/post-files.mjs';
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.avif', '.bmp']);
 
@@ -100,7 +99,8 @@ function normalizeImageUrl(rawTarget) {
 function buildPostLinkIndex(postsDir) {
   const map = new Map();
   if (!existsSync(postsDir)) return map;
-  for (const file of listPostFiles(postsDir)) {
+  for (const file of readdirSync(postsDir)) {
+    if (!file.endsWith('.md') && !file.endsWith('.mdx')) continue;
     const raw = readFileSync(resolve(postsDir, file), 'utf8');
     const fmMatch = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
     if (!fmMatch) continue;
@@ -393,27 +393,9 @@ const SKIP_INLINE_PARENTS = new Set(['code', 'inlineCode', 'math', 'inlineMath',
 export default function remarkObsidian(options = {}) {
   const postsDir = options.postsDir || resolve(process.cwd(), 'src', 'content', 'posts');
   let cachedIndex = null;
-  let cachedStamp = '';
-
-  // 以「文件列表 + 修改时间」作为缓存键：构建期只建一次索引，dev 期间新增/改名文章后双链也能即时生效
-  const computeStamp = () =>
-    listPostFiles(postsDir)
-      .map((f) => {
-        try {
-          return `${f}:${statSync(resolve(postsDir, f)).mtimeMs}`;
-        } catch {
-          return f;
-        }
-      })
-      .join('|');
 
   return (tree) => {
-    // 生产构建期间文章不会变化，只建一次；仅 dev 下按 mtime 检测变更
-    const stamp = cachedIndex && process.env.NODE_ENV === 'production' ? cachedStamp : computeStamp();
-    if (!cachedIndex || stamp !== cachedStamp) {
-      cachedIndex = buildPostLinkIndex(postsDir);
-      cachedStamp = stamp;
-    }
+    if (!cachedIndex) cachedIndex = buildPostLinkIndex(postsDir);
 
     // 1. 剥离跨段落 %%注释%%
     stripBlockComments(tree);

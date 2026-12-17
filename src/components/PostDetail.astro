@@ -35,7 +35,7 @@ const {
 } = Astro.props;
 
 const readingMinutes = estimateReadingMinutes(wordCount);
-const postUrl = new URL(`/posts/${abbrlink}/`, Astro.site ?? SITE.url).href;
+const postUrl = new URL(`/posts/${abbrlink}/`, SITE.url).href;
 const showCopyright = copyright !== false;
 const cr = typeof copyright === 'object' && copyright !== null ? copyright : null;
 const crType = cr?.type ?? 'original';

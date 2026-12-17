@@ -1,5 +1,5 @@
 ---
-import { formatMonthDay, getPostYear, type PostSummary } from '@/lib/posts';
+import { formatMonthDay, type PostSummary } from '@/lib/posts';
 
 interface Props {
   posts: PostSummary[];
@@ -9,7 +9,7 @@ const { posts } = Astro.props;
 
 const grouped = new Map<number, PostSummary[]>();
 for (const post of posts) {
-  const year = getPostYear(post.date);
+  const year = post.date.getFullYear();
   if (!grouped.has(year)) grouped.set(year, []);
   grouped.get(year)!.push(post);
 }

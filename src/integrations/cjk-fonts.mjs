@@ -11,7 +11,6 @@ import {
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import yaml from 'js-yaml';
-import { listPostFiles } from '../lib/post-files.mjs';
 
 const SERIF_SOURCES = [
   'https://github.com/adobe-fonts/source-han-serif/raw/release/Variable/WOFF2/TTF/Subset/SourceHanSerifCN-VF.ttf.woff2',
@@ -164,7 +163,8 @@ function collectPublicCharSets(rootDir) {
   const postsDir = resolve(rootDir, 'src', 'content', 'posts');
   const parsedPosts = [];
   if (existsSync(postsDir)) {
-    for (const file of listPostFiles(postsDir)) {
+    for (const file of readdirSync(postsDir)) {
+      if (!file.endsWith('.md') && !file.endsWith('.mdx')) continue;
       const raw = readFileSync(resolve(postsDir, file), 'utf8');
       const { data, body } = parseFrontmatter(raw);
       if (data.draft) continue;

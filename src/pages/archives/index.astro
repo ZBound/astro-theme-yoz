@@ -1,9 +1,9 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ArchivesList from '@/components/ArchivesList.astro';
-import { getPostsByDate, toSafeSummary } from '@/lib/posts';
+import { getAllSafeSummaries } from '@/lib/posts';
 
-const posts = (await getPostsByDate()).map(toSafeSummary);
+const posts = await getAllSafeSummaries();
 ---
 
 <BaseLayout title="归档" description="按年份归档的全部文章">

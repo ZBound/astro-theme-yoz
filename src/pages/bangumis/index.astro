@@ -1,9 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import BangumiBoard from '@/components/BangumiBoard.astro';
-
-// 未配置 BANGUMI_VMID 时页面仍会生成（无数据），此时不让搜索引擎收录
-const bangumiEnabled = Boolean(process.env.BANGUMI_VMID?.trim());
 ---
 
 <BaseLayout
@@ -12,7 +9,6 @@ const bangumiEnabled = Boolean(process.env.BANGUMI_VMID?.trim());
   fullWidth
   preconnectOrigins={['https://lain.bgm.tv']}
   loadFontFallback
-  noindex={!bangumiEnabled}
 >
   <div class="surface-card rounded-lg border p-4 md:p-6" data-pagefind-ignore>
     <BangumiBoard title="追番列表" defaultTab={1} pageSize={10} />

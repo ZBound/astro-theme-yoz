@@ -258,20 +258,11 @@ const hotTags = (await getTagCounts()).slice(0, 8);
         return;
       }
 
-      let search: { results: PagefindSearchItem[] };
-      let items: PagefindResultData[];
-      try {
-        search = await pf.search(query);
-        if (seq !== querySeq) return;
-        items = await Promise.all(search.results.slice(0, 12).map((r) => r.data()));
-      } catch {
-        if (seq !== querySeq) return;
-        resultsEl.innerHTML =
-          '<div class="px-4 py-8 text-center text-sm text-black/55 dark:text-white/55">搜索出错，请稍后重试。</div>';
-        statusEl.textContent = '检索失败';
-        selectedIdx = -1;
-        return;
-      }
+      const search = await pf.search(query);
+      if (seq !== querySeq) return;
+
+      const topSlice = search.results.slice(0, 12);
+      const items = await Promise.all(topSlice.map((r) => r.data()));
       if (seq !== querySeq) return;
 
       if (items.length === 0) {
@@ -356,8 +347,6 @@ const hotTags = (await getTagCounts()).slice(0, 8);
     input.addEventListener(
       'keydown',
       (e) => {
-        // 中文输入法组字时的 Enter / 方向键属于输入法，不应触发跳转或切换选中项
-        if (e.isComposing || e.keyCode === 229) return;
         if (e.key === 'ArrowDown') {
           e.preventDefault();
           updateSelection(selectedIdx + 1);

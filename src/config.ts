@@ -72,7 +72,7 @@ export const SITE: SiteConfig = {
   subtitle: '简洁、轻量的 Astro 静态博客主题', // 侧栏副标题
   description: '基于 Astro 6 与 Tailwind CSS v4 构建的纯静态双栏博客主题', // SEO 默认简介
   author: 'Your Name', // 作者名
-  url: 'https://example.com', // 备用域名：页面优先使用 astro.config.mjs 的 site，仅在其未设置时使用此值
+  url: 'https://example.com', // 正式域名（请与 astro.config.mjs 的 site 保持一致）
   lang: 'zh-CN', // 页面语言
   avatar: '/images/avatar.svg', // 头像路径（对应 public/ 目录）
   favicon: '/images/favicon.svg', // 网站图标路径

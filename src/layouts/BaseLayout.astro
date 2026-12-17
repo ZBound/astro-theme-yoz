@@ -49,11 +49,6 @@ interface Props {
   hasMath?: boolean;
   /** 仅在可能出现子集外生僻字的页面（如追番动态 Tab）按需加载词频兜底分片 */
   loadFontFallback?: boolean;
-  /** Open Graph 类型：文章页传 article */
-  ogType?: 'website' | 'article';
-  publishedTime?: Date;
-  modifiedTime?: Date;
-  tags?: string[];
 }
 
 const {
@@ -66,16 +61,10 @@ const {
   preconnectOrigins = [],
   hasMath = false,
   loadFontFallback = false,
-  ogType = 'website',
-  publishedTime,
-  modifiedTime,
-  tags = [],
 } = Astro.props;
 
 const pageTitle = title ? `${title} | ${SITE.title}` : SITE.title;
-const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? SITE.url).href;
-// og:image / twitter:image 必须是绝对地址，社交平台不会解析相对路径
-const ogImageUrl = ogImage ? new URL(ogImage, Astro.site ?? SITE.url).href : undefined;
+const canonicalUrl = new URL(Astro.url.pathname, SITE.url).href;
 const lightboxMode = SITE.features.lightbox;
 const visibleHeadings = headings.filter((h) => h.depth >= 1 && h.depth <= 4);
 const hasRightToc = SITE.features.toc && visibleHeadings.length > 0;
@@ -184,19 +173,12 @@ const origins = Array.from(
     <meta property="og:description" content={description} />
     <meta property="og:site_name" content={SITE.title} />
     <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:type" content={ogType} />
-    {ogImageUrl && <meta property="og:image" content={ogImageUrl} />}
-    {ogType === 'article' && publishedTime && (
-      <meta property="article:published_time" content={publishedTime.toISOString()} />
-    )}
-    {ogType === 'article' && modifiedTime && (
-      <meta property="article:modified_time" content={modifiedTime.toISOString()} />
-    )}
-    {ogType === 'article' && tags.map((tag) => <meta property="article:tag" content={tag} />)}
-    <meta name="twitter:card" content={ogImageUrl ? 'summary_large_image' : 'summary'} />
+    <meta property="og:type" content="website" />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
-    {ogImageUrl && <meta name="twitter:image" content={ogImageUrl} />}
+    {ogImage && <meta name="twitter:image" content={ogImage} />}
 
     <!-- 关键内联防闪样式：外部 CSS 未到达/失败时锁定 [hidden]、进度条、底色、滚动条槽位、默认链接色与 SVG 上限 -->
     <style is:inline data-astro-transition-persist="critical-inline-css">
@@ -839,14 +821,13 @@ const origins = Array.from(
           (function () {
             if (window.__vercountScheduled) return;
             window.__vercountScheduled = true;
-            // Vercount / 不蒜子只在脚本执行时上报一次，无刷新切页后需重新执行才能统计新页面的 PV
             function inject() {
-              var old = document.querySelectorAll('script[data-analytics-script]');
-              for (var i = 0; i < old.length; i++) old[i].remove();
+              if (document.querySelector('script[data-analytics-script]')) return;
               var s = document.createElement('script');
               s.src = analyticsSrc;
               s.async = true;
               s.setAttribute('data-analytics-script', '1');
+              s.setAttribute('data-astro-transition-persist', 'analytics-script');
               document.head.appendChild(s);
             }
             function schedule() {
@@ -858,7 +839,6 @@ const origins = Array.from(
             }
             if (document.readyState === 'complete') schedule();
             else window.addEventListener('load', schedule, { once: true });
-            document.addEventListener('astro:after-swap', schedule);
           })();
         </script>
       )
@@ -926,21 +906,10 @@ const origins = Array.from(
     {
       !SITE.appearance.viewTransitions && (
         <script>
-          // 当关闭 View Transitions 时手动派发一次 astro:page-load。
-          // 需等到 DOMContentLoaded：此时页面上所有 module 脚本（包括排在本脚本之后的灯箱 / 代码语言标签脚本）都已执行并注册好监听。
-          // 注意 module 脚本执行时 readyState 已是 interactive，但 DOMContentLoaded 尚未触发，所以不能据此直接派发。
-          let pageLoadFired = false;
-          const firePageLoad = () => {
-            if (pageLoadFired) return;
-            pageLoadFired = true;
+          // 当关闭 View Transitions 时，确保在所有延迟 module 脚本注册完监听后再派发一次 astro:page-load
+          queueMicrotask(() => {
             document.dispatchEvent(new Event('astro:page-load'));
-          };
-          if (document.readyState === 'complete') {
-            firePageLoad();
-          } else {
-            document.addEventListener('DOMContentLoaded', firePageLoad, { once: true });
-            window.addEventListener('load', firePageLoad, { once: true });
-          }
+          });
         </script>
       )
     }
