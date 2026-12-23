@@ -11,7 +11,9 @@ import {
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import yaml from 'js-yaml';
+import { autoTagsPath, planTags, readAutoTagsSafely } from '../lib/auto-tags.mjs';
 import { listPostFiles } from '../lib/post-files.mjs';
+import { loadTagRules, tagRulesPath } from '../lib/tag-rules.mjs';
 
 const SERIF_SOURCES = [
   'https://github.com/adobe-fonts/source-han-serif/raw/release/Variable/WOFF2/TTF/Subset/SourceHanSerifCN-VF.ttf.woff2',
@@ -201,15 +203,24 @@ function collectPublicCharSets(rootDir) {
     return b.dateMs - a.dateMs;
   });
 
+  // 页面显示的是换成正式名之后的标签和自动标签，它们的用字未必出现在文章里
+  const { tags: tagLists } = planTags(
+    parsedPosts.map(({ data }) => ({
+      key: String(data.abbrlink ?? '').trim(),
+      title: String(data.title ?? ''),
+      tags: (Array.isArray(data.tags) ? data.tags : [data.tags]).map((tag) => String(tag ?? '')),
+    })),
+    loadTagRules(tagRulesPath(rootDir)),
+    readAutoTagsSafely(autoTagsPath(rootDir)),
+  );
+
   parsedPosts.forEach(({ data, body }, idx) => {
     const isHomePage = idx < 10;
     addSerif(data.title, isHomePage);
     addSansNonAscii(data.title, isHomePage);
-    if (Array.isArray(data.tags)) {
-      for (const tag of data.tags) {
-        addSerif(tag, false);
-        addSansNonAscii(tag, true);
-      }
+    for (const tag of tagLists[idx]) {
+      addSerif(tag, false);
+      addSansNonAscii(tag, true);
     }
 
     addSansNonAscii(data.description, isHomePage);

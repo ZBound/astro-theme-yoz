@@ -1,4 +1,6 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { hideRareTags, planTags, readAutoTagsSafely } from './auto-tags.mjs';
+import { loadTagRules } from './tag-rules.mjs';
 
 export type PostEntry = CollectionEntry<'posts'>;
 
@@ -147,18 +149,35 @@ function unifyTagCase(posts: PostEntry[]): PostEntry[] {
   });
 }
 
-async function getPublishedPosts(): Promise<PostEntry[]> {
-  return unifyTagCase(await getCollection('posts', ({ data }) => !data.draft));
+/** 依次换上每篇文章的标签 */
+function withTags(posts: PostEntry[], tagLists: string[][]): PostEntry[] {
+  return posts.map((post, i) => ({ ...post, data: { ...post.data, tags: tagLists[i] } }));
 }
+
+/**
+ * 全部公开文章，标签已按 src/data/tags.yml 与自动标签存档处理完毕：
+ * 手写优先、没有手写的用自动标签，再合并大小写、隐藏文章数不足的标签。
+ */
+const getPublishedPosts = memoInProd(async (): Promise<PostEntry[]> => {
+  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  const rules = loadTagRules();
+  const { tags } = planTags(
+    posts.map(({ data }) => ({ key: data.abbrlink, title: data.title, tags: data.tags })),
+    rules,
+    readAutoTagsSafely(),
+  );
+  const unified = unifyTagCase(withTags(posts, tags));
+  return withTags(unified, hideRareTags(unified.map((post) => post.data.tags), rules));
+});
 
 /** 首页 / 标签页列表顺序：置顶优先，其余按日期倒序 */
 export async function getAllRawPosts(): Promise<PostEntry[]> {
-  return (await getPublishedPosts()).sort(sortPosts);
+  return [...(await getPublishedPosts())].sort(sortPosts);
 }
 
 /** 纯时间线顺序（忽略置顶）：用于归档页与「较新 / 较早一篇」导航 */
 export async function getPostsByDate(): Promise<PostEntry[]> {
-  return (await getPublishedPosts()).sort(sortByDateDesc);
+  return [...(await getPublishedPosts())].sort(sortByDateDesc);
 }
 
 export async function getPublicRawPosts(): Promise<PostEntry[]> {

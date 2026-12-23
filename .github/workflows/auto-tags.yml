@@ -1,0 +1,88 @@
+# 为没有手写标签的新文章自动选标签，结果提交到 src/data/auto-tags.json，再由 Vercel 照常构建。
+# 启用方法：在仓库 Settings → Secrets and variables → Actions 添加以下任意一组；不添加则什么都不做。
+#   Claude：         Secret ANTHROPIC_API_KEY
+#   OpenAI 兼容接口：Secret AUTO_TAGS_API_KEY，Variable AUTO_TAGS_BASE_URL 与 AUTO_TAGS_MODEL
+# 这里出任何问题都不影响网站发布。
+name: 自动标签
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/content/posts/**'
+      - 'src/data/tags.yml'
+  schedule:
+    # 每天补一次之前失败的文章；没有要处理的就不会请求 AI
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-tags
+  cancel-in-progress: false
+
+jobs:
+  auto-tags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检查是否已配置密钥
+        id: setup
+        env:
+          API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.AUTO_TAGS_API_KEY }}
+        run: |
+          if [ -n "$API_KEY" ]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::notice::未配置 ANTHROPIC_API_KEY 或 AUTO_TAGS_API_KEY，跳过自动标签'
+          fi
+
+      - if: steps.setup.outputs.enabled
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 排队等待期间可能又有新提交，直接取分支最新状态
+          ref: ${{ github.ref_name }}
+
+      - if: steps.setup.outputs.enabled
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - if: steps.setup.outputs.enabled
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: 选标签
+        if: steps.setup.outputs.enabled
+        id: tag
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AUTO_TAGS_API_KEY: ${{ secrets.AUTO_TAGS_API_KEY }}
+          AUTO_TAGS_BASE_URL: ${{ vars.AUTO_TAGS_BASE_URL }}
+          AUTO_TAGS_MODEL: ${{ vars.AUTO_TAGS_MODEL }}
+        run: |
+          # 上次改动太多、还在等确认的结果直接沿用，不重复请求
+          reuse="$RUNNER_TEMP/review.json"
+          if git fetch --quiet --depth=1 origin auto-tags-review 2>/dev/null; then
+            git show FETCH_HEAD:src/data/auto-tags.json > "$reuse" || rm -f "$reuse"
+          fi
+          node scripts/auto-tags.mjs --reuse "$reuse"
+
+      - name: 提交结果
+        if: steps.setup.outputs.enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.ref_name }}
+          CHANGED: ${{ steps.tag.outputs.changed }}
+          OWNER: ${{ github.repository_owner }}
+          OWNER_ID: ${{ github.repository_owner_id }}
+        run: bash scripts/auto-tags/publish.sh
+
+      - name: 密钥、额度或模型配置有问题时提醒
+        if: steps.tag.outputs.config_error == 'true'
+        run: |
+          echo '::error::AI 接口拒绝了请求，请检查密钥、账户余额、模型名和接口地址；如果只有个别文章失败，可能是文章过长，手写标签即可。网站不受影响'
+          exit 1

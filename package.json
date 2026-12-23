@@ -21,7 +21,9 @@
     "preview": "astro preview",
     "check": "astro check",
     "new": "node scripts/new-post.mjs",
-    "abbrlink": "node scripts/ensure-abbrlink.mjs"
+    "abbrlink": "node scripts/ensure-abbrlink.mjs",
+    "tags": "node scripts/tags.mjs",
+    "auto-tags": "node scripts/auto-tags.mjs"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.20",
@@ -47,8 +49,10 @@
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@astrojs/check": "^0.9.4",
     "@types/js-yaml": "^4.0.9",
+    "openai": "^7.82.1",
     "subset-font": "^2.10.0",
     "typescript": "^5.9.3"
   }

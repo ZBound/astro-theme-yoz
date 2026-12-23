@@ -20,6 +20,8 @@
 - **全文搜索**：集成 `astro-pagefind` 静态中文分词搜索（顶栏搜索按钮或 `Ctrl+K`）。
 - **代码高亮与灯箱**：`astro-expressive-code`（亮/暗双主题 + 一键复制）与 `@fancyapps/ui`（Fancybox 6 按需懒加载）。
 - **Obsidian 写作体验**：内置 Callout 提示框、`==高亮==`、`%%隐藏注释%%`、单回车换行、KaTeX 数学公式按需加载及 CRC32 自动短链（`auto-abbrlink`）。
+- **自动标签（可选）**：推送新文章后由 GitHub Actions 调用 AI（Claude 或任意 OpenAI 兼容接口）从固定词表里选标签，结果存进仓库，构建时不联网；AI 不可用时文章照常发布。
+- **标签整理面板**：`npm run tags` 合并重复标签、处理只有一篇文章的标签、按正文推荐标签，直接读写 `.md`，不依赖编辑器。
 - **可选追番页 & 友链页**：支持通过 `astro-bangumi` 按需开启 Bangumi.tv 追番展示，友链通过 `src/data/friends.yml` 维护。
 - **丝滑切页与 SEO**：Astro `<ClientRouter />` 无刷新切页、RSS 订阅、Sitemap 与 HTML/JS/SVG 构建压缩。
 

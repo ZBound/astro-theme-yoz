@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import { collectExistingAbbrlinks, formatAbbrlinkYaml, generateUniqueAbbrlink } from '../src/lib/abbrlink.mjs';
+import { createTagResolver, loadTagRules, resolveTags } from '../src/lib/tag-rules.mjs';
 
 function formatLocalDate(d = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -136,6 +137,9 @@ async function main() {
       rl.close();
     }
   }
+
+  // 写了旧名的标签直接换成正式名
+  opts.tags = resolveTags(opts.tags, createTagResolver(loadTagRules()));
 
   const postsDir = resolve(process.cwd(), 'src', 'content', 'posts');
   mkdirSync(postsDir, { recursive: true });
